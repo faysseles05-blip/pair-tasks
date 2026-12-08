@@ -72,7 +72,6 @@
   <div class="list" id="taskList"></div>
   <button class="fab" onclick="openTaskModal()">+</button>
 
-  <!-- Модалка задачи -->
   <div class="modal-bg" id="taskModal" onclick="if(event.target===this)closeModal('taskModal')">
     <div class="modal">
       <h2><span id="taskModalTitle">Новая задача</span><span style="cursor:pointer" onclick="closeModal('taskModal')">✕</span></h2>
@@ -109,7 +108,6 @@
     </div>
   </div>
 
-  <!-- Модалка настроек и разделов -->
   <div class="modal-bg" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
     <div class="modal">
       <h2><span>Настройки разделов</span><span style="cursor:pointer" onclick="closeModal('settingsModal')">✕</span></h2>
@@ -307,7 +305,14 @@
     }
 
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-    function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'''}[c])); }
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, ''');
+    }
 
     init();
   </script>
