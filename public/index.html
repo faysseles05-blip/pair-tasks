@@ -307,13 +307,12 @@
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
     function escapeHtml(s) {
       return String(s)
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+        .split('&').join('&')
+        .split('<').join('<')
+        .split('>').join('>')
+        .split(String.fromCharCode(34)).join('"')
+        .split(String.fromCharCode(39)).join(''');
     }
-
     init();
   </script>
 </body>
