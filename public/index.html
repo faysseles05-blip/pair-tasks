@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Наши дела</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --accent-text: #ffffff;
+    }
+    body.dark {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 90px; -webkit-tap-highlight-color: transparent; }
+    header { position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .title-wrap h1 { font-size: 18px; font-weight: 700; }
+    .title-wrap span { font-size: 12px; color: var(--muted); }
+    .icon-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); width: 36px; height: 36px; border-radius: 10px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { flex: 0 0 auto; padding: 8px 14px; border-radius: 20px; background: var(--card); border: 1px solid var(--border); font-size: 13px; font-weight: 500; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .tab.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+    .task { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; display: flex; align-items: flex-start; gap: 12px; }
+    .task.done { opacity: 0.55; }
+    .task.done .task-title { text-decoration: line-through; }
+    .check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent); flex-shrink: 0; margin-top: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; }
+    .task.done .check { background: var(--accent); }
+    .task-body { flex: 1; min-width: 0; }
+    .task-title { font-size: 15px; font-weight: 500; word-break: break-word; margin-bottom: 6px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+    .badge { padding: 3px 8px; border-radius: 6px; background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+    .task-actions { display: flex; gap: 6px; }
+    .mini-btn { background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px; opacity: 0.8; }
+    .fab { position: fixed; right: 20px; bottom: 24px; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #fff; border: none; font-size: 28px; box-shadow: 0 6px 20px rgba(37,99,235,0.4); cursor: pointer; z-index: 30; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: flex-end; z-index: 50; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--card); width: 100%; border-radius: 20px 20px 0 0; padding: 20px 16px 28px; max-height: 88vh; overflow-y: auto; }
+    .modal h2 { font-size: 17px; margin-bottom: 14px; display: flex; justify-content: space-between; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; }
+    .btn-primary { width: 100%; padding: 12px; border-radius: 12px; border: none; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+    .sec-row { display: flex; align-items: center; justify-content: space-between; padding: 10px; background: var(--bg); border-radius: 10px; margin-bottom: 8px; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <h1>Наши дела</h1>
+      <span id="userLabel">Загрузка...</span>
+    </div>
+    <button class="icon-btn" onclick="openSettings()">⚙️</button>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="list" id="taskList"></div>
+  <button class="fab" onclick="openTaskModal()">+</button>
+
+  <!-- Модалка задачи -->
+  <div class="modal-bg" id="taskModal" onclick="if(event.target===this)closeModal('taskModal')">
+    <div class="modal">
+      <h2><span id="taskModalTitle">Новая задача</span><span style="cursor:pointer" onclick="closeModal('taskModal')">✕</span></h2>
+      <input type="hidden" id="editTaskId" />
+      <div class="field">
+        <label>Что нужно сделать?</label>
+        <input type="text" id="tTitle" placeholder="Например: Купить молоко и хлеб" />
+      </div>
+      <div class="field">
+        <label>Раздел</label>
+        <select id="tSection"></select>
+      </div>
+      <div class="field">
+        <label>Для кого</label>
+        <select id="tAssignee">
+          <option value="both">👥 Для обоих</option>
+          <option value="user1" id="optUser1">Пользователь 1</option>
+          <option value="user2" id="optUser2">Пользователь 2</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Напомнить в Telegram (необязательно)</label>
+        <input type="datetime-local" id="tRemind" />
+      </div>
+      <div class="field">
+        <label>Повтор</label>
+        <select id="tRepeat">
+          <option value="none">Без повтора</option>
+          <option value="daily">Каждый день</option>
+          <option value="weekly">Каждую неделю</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="saveTask()">Сохранить</button>
+    </div>
+  </div>
+
+  <!-- Модалка настроек и разделов -->
+  <div class="modal-bg" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
+    <div class="modal">
+      <h2><span>Настройки разделов</span><span style="cursor:pointer" onclick="closeModal('settingsModal')">✕</span></h2>
+      <div id="sectionsList"></div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+      <div class="field">
+        <label>Добавить новый раздел</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="newSecIcon" value="📌" style="width:54px;text-align:center;" maxlength="2" />
+          <input type="text" id="newSecName" placeholder="Название раздела" />
+          <input type="color" id="newSecColor" value="#3b82f6" style="width:48px;padding:4px;" />
+        </div>
+      </div>
+      <button class="btn-primary" onclick="addSection()">+ Создать раздел</button>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.colorScheme === 'dark') document.body.classList.add('dark');
+    }
+
+    let db, cfg, currentUserId;
+    let sections = [];
+    let tasks = [];
+    let activeTab = 'all';
+
+    async function init() {
+      const res = await fetch('/api/config');
+      cfg = await res.json();
+      db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+
+      currentUserId = tg?.initDataUnsafe?.user?.id || cfg.user1.id;
+      const isU1 = Number(currentUserId) === Number(cfg.user1.id);
+      document.getElementById('userLabel').textContent =
+        `${isU1 ? cfg.user1.name : cfg.user2.name} • Общий доступ`;
+
+      document.getElementById('optUser1').textContent = `👤 ${cfg.user1.name}`;
+      document.getElementById('optUser2').textContent = `👤 ${cfg.user2.name}`;
+
+      await loadAll();
+
+      db.channel('realtime-all')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, loadAll)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'sections' }, loadAll)
+        .subscribe();
+    }
+
+    async function loadAll() {
+      const [sRes, tRes] = await Promise.all([
+        db.from('sections').select('*').order('created_at'),
+        db.from('tasks').select('*').order('completed').order('created_at', { ascending: false })
+      ]);
+      sections = sRes.data || [];
+      tasks = tRes.data || [];
+      renderTabs();
+      renderTasks();
+    }
+
+    function renderTabs() {
+      const el = document.getElementById('tabs');
+      let html = `<div class="tab ${activeTab==='all'?'active':''}" onclick="setTab('all')">Все (${tasks.filter(t=>!t.completed).length})</div>`;
+      sections.forEach(s => {
+        const cnt = tasks.filter(t => !t.completed && t.section_id === s.id).length;
+        html += `<div class="tab ${activeTab===s.id?'active':''}" onclick="setTab('${s.id}')">${s.icon} ${s.name}${cnt ? ' · '+cnt : ''}</div>`;
+      });
+      el.innerHTML = html;
+    }
+
+    function setTab(id) { activeTab = id; renderTabs(); renderTasks(); }
+
+    function renderTasks() {
+      const list = document.getElementById('taskList');
+      const filtered = activeTab === 'all' ? tasks : tasks.filter(t => t.section_id === activeTab);
+      if (!filtered.length) {
+        list.innerHTML = `<div class="empty">Пока пусто. Нажми <b>+</b> внизу, чтобы добавить задачу.</div>`;
+        return;
+      }
+      list.innerHTML = filtered.map(t => {
+        const sec = sections.find(s => s.id === t.section_id);
+        const who = t.assignee === 'user1' ? cfg.user1.name : t.assignee === 'user2' ? cfg.user2.name : 'Оба';
+        const timeStr = t.remind_at ? new Date(t.remind_at).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+        return `
+          <div class="task ${t.completed ? 'done' : ''}">
+            <div class="check" onclick="toggleTask('${t.id}', ${!t.completed})">${t.completed ? '✓' : ''}</div>
+            <div class="task-body" onclick="openTaskModal('${t.id}')">
+              <div class="task-title">${escapeHtml(t.title)}</div>
+              <div class="badges">
+                ${sec ? `<span class="badge" style="border-color:${sec.color}44">${sec.icon} ${sec.name}</span>` : ''}
+                <span class="badge">👤 ${who}</span>
+                ${timeStr ? `<span class="badge">⏰ ${timeStr}</span>` : ''}
+              </div>
+            </div>
+            <div class="task-actions">
+              <button class="mini-btn" title="Пнуть партнёра" onclick="pingPartner('${escapeHtml(t.title)}')">✈️</button>
+              <button class="mini-btn" title="Удалить" onclick="deleteTask('${t.id}')">🗑️</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openTaskModal(id = '') {
+      document.getElementById('tSection').innerHTML =
+        sections.map(s => `<option value="${s.id}">${s.icon} ${s.name}</option>`).join('');
+      const t = tasks.find(x => x.id === id);
+      document.getElementById('editTaskId').value = t ? t.id : '';
+      document.getElementById('taskModalTitle').textContent = t ? 'Редактировать' : 'Новая задача';
+      document.getElementById('tTitle').value = t ? t.title : '';
+      document.getElementById('tSection').value = t ? t.section_id : (activeTab !== 'all' ? activeTab : sections[0]?.id || '');
+      document.getElementById('tAssignee').value = t ? t.assignee : 'both';
+      document.getElementById('tRepeat').value = t ? t.repeat_type : 'none';
+      if (t?.remind_at) {
+        const d = new Date(t.remind_at);
+        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+        document.getElementById('tRemind').value = d.toISOString().slice(0,16);
+      } else {
+        document.getElementById('tRemind').value = '';
+      }
+      document.getElementById('taskModal').classList.add('open');
+    }
+
+    async function saveTask() {
+      const id = document.getElementById('editTaskId').value;
+      const title = document.getElementById('tTitle').value.trim();
+      if (!title) return;
+      const remindVal = document.getElementById('tRemind').value;
+      const payload = {
+        title,
+        section_id: document.getElementById('tSection').value || null,
+        assignee: document.getElementById('tAssignee').value,
+        remind_at: remindVal ? new Date(remindVal).toISOString() : null,
+        repeat_type: document.getElementById('tRepeat').value,
+        reminded: false
+      };
+      if (id) {
+        await db.from('tasks').update(payload).eq('id', id);
+      } else {
+        payload.created_by = currentUserId;
+        await db.from('tasks').insert(payload);
+      }
+      closeModal('taskModal');
+      loadAll();
+    }
+
+    async function toggleTask(id, completed) {
+      await db.from('tasks').update({ completed }).eq('id', id);
+      loadAll();
+    }
+
+    async function deleteTask(id) {
+      await db.from('tasks').delete().eq('id', id);
+      loadAll();
+    }
+
+    async function pingPartner(taskTitle) {
+      await fetch('/api/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senderId: currentUserId, taskTitle })
+      });
+      if (tg?.showAlert) tg.showAlert('Напоминание отправлено в Telegram!');
+      else alert('Напоминание отправлено!');
+    }
+
+    function openSettings() {
+      document.getElementById('sectionsList').innerHTML = sections.map(s => `
+        <div class="sec-row">
+          <span>${s.icon} <b>${escapeHtml(s.name)}</b></span>
+          <button class="mini-btn" onclick="deleteSection('${s.id}')">🗑️</button>
+        </div>
+      `).join('');
+      document.getElementById('settingsModal').classList.add('open');
+    }
+
+    async function addSection() {
+      const name = document.getElementById('newSecName').value.trim();
+      const icon = document.getElementById('newSecIcon').value.trim() || '📌';
+      const color = document.getElementById('newSecColor').value;
+      if (!name) return;
+      const id = 'sec_' + Date.now();
+      await db.from('sections').insert({ id, name, icon, color });
+      document.getElementById('newSecName').value = '';
+      await loadAll();
+      openSettings();
+    }
+
+    async function deleteSection(id) {
+      await db.from('sections').delete().eq('id', id);
+      if (activeTab === id) activeTab = 'all';
+      await loadAll();
+      openSettings();
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'''}[c])); }
+
+    init();
+  </script>
+</body>
+</html>
