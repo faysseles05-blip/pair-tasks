@@ -306,12 +306,9 @@
 
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
     function escapeHtml(s) {
-      return String(s)
-        .split('&').join('&')
-        .split('<').join('<')
-        .split('>').join('>')
-        .split(String.fromCharCode(34)).join('"')
-        .split(String.fromCharCode(39)).join(''');
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
     }
     init();
   </script>
